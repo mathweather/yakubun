@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>約分チャレンジ</title>
+<style>
+  :root{
+    --bg:#070d24; --bg2:#0d1a44; --panel:#101f52; --panel2:#16296b;
+    --line:rgba(80,200,255,.35); --cyan:#3fe3ff; --cyan2:#9af0ff;
+    --gold:#ffc93c; --red:#ff4d6d; --green:#3dffa8; --text:#eaf6ff; --sub:#9db4dd;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Meiryo",sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(ellipse at 50% -10%, #1b3a9a 0%, transparent 60%),
+      linear-gradient(rgba(63,227,255,.06) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, rgba(63,227,255,.06) 1px, transparent 1px) 0 0/40px 40px,
+      var(--bg);
+    min-height:100dvh;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none; -webkit-user-select:none;
+  }
+  button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+  .screen{display:none;min-height:100dvh}
+  .screen.on{display:flex}
+
+  /* ---------- 共通ボタン ---------- */
+  .btn{
+    border:2px solid var(--cyan);background:rgba(63,227,255,.08);color:var(--cyan2);
+    border-radius:14px;font-weight:800;font-size:18px;padding:12px 20px;min-height:52px;
+    box-shadow:0 0 12px rgba(63,227,255,.25), inset 0 0 12px rgba(63,227,255,.1);
+    transition:transform .08s, background .15s;text-decoration:none;display:inline-flex;
+    align-items:center;justify-content:center;gap:6px;
+  }
+  .btn:hover{background:rgba(63,227,255,.18)}
+  .btn:active{transform:scale(.96)}
+  .btn.gold{border-color:var(--gold);color:#1a1200;background:linear-gradient(180deg,#ffe07a,#ffb800);
+    box-shadow:0 0 20px rgba(255,201,60,.55)}
+  .btn.gold:hover{filter:brightness(1.08)}
+  .btn.ghost{border-color:rgba(157,180,221,.5);color:var(--sub);background:transparent;box-shadow:none}
+
+  /* ---------- スタート画面 ---------- */
+  #start{align-items:center;justify-content:center;padding:20px 14px}
+  .start-box{width:100%;max-width:640px;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .logo{font-size:clamp(36px,8vw,60px);font-weight:900;letter-spacing:.06em;text-align:center;line-height:1.1;
+    background:linear-gradient(180deg,#fff,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 14px rgba(63,227,255,.6))}
+  .logo-sub{color:var(--sub);font-size:14px;letter-spacing:.3em;margin-top:-6px}
+  .opt-card{width:100%;background:rgba(16,31,82,.75);border:1px solid var(--line);border-radius:18px;padding:14px 16px;
+    display:flex;flex-direction:column;gap:12px;box-shadow:0 0 30px rgba(0,0,0,.4)}
+  .opt-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .opt-label{width:88px;font-weight:800;color:var(--cyan2);font-size:15px;flex-shrink:0}
+  .seg{display:flex;gap:6px;flex:1;min-width:0}
+  .seg button{flex:1;min-height:46px;border-radius:12px;border:2px solid rgba(63,227,255,.35);background:rgba(7,13,36,.6);
+    color:var(--sub);font-weight:800;font-size:16px;padding:6px 4px}
+  .seg button.sel{border-color:var(--cyan);color:#04121f;background:linear-gradient(180deg,#9af0ff,#3fe3ff);
+    box-shadow:0 0 14px rgba(63,227,255,.6)}
+  .seed-wrap{display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap}
+  #seedInput{width:110px;height:46px;border-radius:12px;border:2px solid rgba(63,227,255,.45);background:rgba(7,13,36,.8);
+    color:var(--text);font-size:22px;font-weight:800;text-align:center;font-family:inherit;user-select:text;-webkit-user-select:text}
+  #seedInput:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 12px rgba(63,227,255,.5)}
+  #seedInput::placeholder{color:#4d6390;font-size:16px}
+  .seed-note{font-size:12px;color:var(--sub);line-height:1.4}
+  .seed-err{color:var(--red);font-size:13px;font-weight:800;width:100%;display:none}
+  .best-box{width:100%;text-align:center;padding:10px;border-radius:14px;border:1px dashed rgba(255,201,60,.5);background:rgba(255,201,60,.06)}
+  .best-label{font-size:13px;color:var(--gold);font-weight:800;letter-spacing:.1em}
+  .best-val{font-size:30px;font-weight:900;color:#fff;text-shadow:0 0 10px rgba(255,201,60,.6)}
+  .best-val.none{font-size:18px;color:var(--sub);text-shadow:none}
+  .start-btn{width:100%;max-width:360px;font-size:26px;min-height:68px;letter-spacing:.2em}
+  .enter-hint{font-size:13px;color:var(--sub);margin-top:-6px}
+  .sub-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+
+  /* ---------- カウントダウン ---------- */
+  #countdown{align-items:center;justify-content:center}
+  #cdNum{font-size:min(40vw,260px);font-weight:900;color:#fff;text-shadow:0 0 40px var(--cyan),0 0 80px var(--cyan)}
+  #cdNum.go{color:var(--gold);text-shadow:0 0 40px var(--gold),0 0 90px #ff8a00}
+  .pop{animation:pop .6s ease-out}
+  @keyframes pop{0%{transform:scale(2.2);opacity:0}40%{transform:scale(.95);opacity:1}100%{transform:scale(1);opacity:1}}
+
+  /* ---------- 問題画面 ---------- */
+  #game{flex-direction:column;height:100dvh;padding:10px;gap:10px}
+  .topbar{display:flex;align-items:center;gap:10px;flex-shrink:0}
+  .quit-btn{min-height:44px;padding:6px 14px;font-size:15px}
+  .info{flex:1;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
+  .prog{font-size:20px;font-weight:900}
+  .prog b{font-size:30px;color:var(--cyan);text-shadow:0 0 10px rgba(63,227,255,.6)}
+  .timer{font-size:20px;font-weight:800;color:var(--cyan2);font-variant-numeric:tabular-nums}
+  .timer::before{content:"⏱ "}
+  .seed-tag{font-size:13px;font-weight:800;color:var(--gold);border:1px solid rgba(255,201,60,.6);border-radius:8px;padding:2px 8px}
+  #game.kp-left .topbar{flex-direction:row-reverse}
+
+  .main{flex:1;display:flex;gap:10px;min-height:0}
+  #game.kp-left .main{flex-direction:row-reverse}
+  .card{flex:1;position:relative;background:linear-gradient(180deg,rgba(22,41,107,.9),rgba(13,26,68,.92));
+    border:1px solid var(--line);border-radius:20px;box-shadow:0 0 30px rgba(63,227,255,.12), inset 0 0 40px rgba(0,0,0,.35);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;overflow:hidden;min-width:0}
+  .prompt{font-size:clamp(20px,3vw,30px);font-weight:900;color:#fff;text-align:center;min-height:1.4em}
+  .prompt em{font-style:normal;color:var(--gold)}
+  .prompt-sub{font-size:13px;color:var(--sub);text-align:center;min-height:1.3em;margin-top:-8px}
+  .trail{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;min-height:56px;
+    padding:6px 10px;border-radius:12px;background:rgba(7,13,36,.45);max-width:100%}
+  .trail:empty{background:transparent}
+  .trail .frac{font-size:clamp(18px,2.2vw,28px);color:var(--cyan2)}
+  .trail .tarrow{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--gold);font-weight:800;line-height:1}
+  .trail .tarrow span:last-child{font-size:18px;color:var(--sub)}
+  .work{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,24px)}
+  .frac{display:inline-flex;flex-direction:column;align-items:center;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.05}
+  .frac .bar{align-self:stretch;height:.08em;min-height:3px;background:currentColor;margin:.08em 0;border-radius:2px}
+  .frac .n,.frac .d{padding:0 .12em}
+  .big{font-size:clamp(46px,7.5vw,100px);color:#fff;text-shadow:0 0 18px rgba(63,227,255,.5)}
+  .step-arrow{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .div-row{display:flex;align-items:center;gap:4px;font-size:clamp(22px,3vw,34px);font-weight:900;color:var(--gold)}
+  .arrow{font-size:clamp(28px,4vw,48px);color:var(--cyan);line-height:1;text-shadow:0 0 10px var(--cyan)}
+  .box{display:inline-flex;align-items:center;justify-content:center;min-width:1.9em;height:1.25em;padding:0 .15em;
+    border:3px solid rgba(157,180,221,.45);border-radius:.18em;background:rgba(7,13,36,.7);color:#fff;
+    font-variant-numeric:tabular-nums;transition:border-color .15s, box-shadow .15s}
+  .box.active{border-color:var(--gold);box-shadow:0 0 16px rgba(255,201,60,.7);animation:blink 1.2s infinite}
+  .box.done{border-color:var(--green);color:var(--green)}
+  @keyframes blink{50%{box-shadow:0 0 4px rgba(255,201,60,.3)}}
+  .div-row .box{font-size:clamp(24px,3.2vw,38px)}
+  .newfrac{font-size:clamp(38px,6vw,80px);color:#fff}
+  .newfrac .bar{width:100%}
+  .shake{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-7px)}80%{transform:translateX(7px)}}
+  .toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:8px 18px;border-radius:999px;font-weight:900;font-size:17px;
+    background:rgba(61,255,168,.15);border:2px solid var(--green);color:var(--green);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+  .toast.bad{background:rgba(255,77,109,.15);border-color:var(--red);color:var(--red)}
+  .toast.show{opacity:1}
+  .mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .ring{width:min(46vh,62%);aspect-ratio:1;border-radius:50%;border:clamp(14px,3vh,28px) solid var(--red);
+    box-shadow:0 0 40px rgba(255,77,109,.8), inset 0 0 30px rgba(255,77,109,.6);animation:ring .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes ring{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+  .cross{font-size:min(30vh,180px);font-weight:900;color:var(--red);text-shadow:0 0 30px rgba(255,77,109,.9);animation:pop .35s ease-out}
+
+  /* テンキー */
+  .keypad{width:300px;flex-shrink:0;background:linear-gradient(180deg,#0f1d4f,#0a1538);border:1px solid var(--line);border-radius:20px;
+    padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 0 30px rgba(63,227,255,.12)}
+  .kp-head{text-align:center;font-size:12px;color:var(--sub);line-height:1.4}
+  .kp-disp{text-align:center;font-size:13px;color:var(--cyan2);font-weight:800;min-height:1.2em}
+  .keys{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:8px;min-height:0}
+  .key{border:none;border-radius:14px;font-size:30px;font-weight:900;color:#fff;min-height:54px;
+    background:linear-gradient(180deg,#2a63ff,#1640c8);box-shadow:0 4px 0 #0b2470, 0 0 10px rgba(42,99,255,.4);transition:transform .05s}
+  .key:active,.key.press{transform:translateY(3px);box-shadow:0 1px 0 #0b2470}
+  .key.del{background:linear-gradient(180deg,#ff6b86,#e0304f);box-shadow:0 4px 0 #7a1024;font-size:18px}
+  .key.ok{background:linear-gradient(180deg,#ffe07a,#ffb800);color:#2a1a00;box-shadow:0 4px 0 #8a6000, 0 0 14px rgba(255,201,60,.6);font-size:20px}
+
+  /* ---------- 結果画面 ---------- */
+  #result{align-items:center;justify-content:center;padding:20px 14px}
+  .res-box{width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+  .res-title{font-size:clamp(34px,7vw,52px);font-weight:900;color:var(--gold);text-shadow:0 0 20px rgba(255,201,60,.7)}
+  .res-cond{color:var(--sub);font-size:15px;font-weight:700}
+  .res-time-label{font-size:15px;color:var(--cyan2);font-weight:800;letter-spacing:.2em}
+  .res-time{font-size:clamp(54px,12vw,96px);font-weight:900;color:#fff;text-shadow:0 0 24px rgba(63,227,255,.8);line-height:1.1}
+  .newrec{font-size:30px;font-weight:900;color:var(--gold);text-shadow:0 0 16px #ff8a00;animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.08)}}
+  .res-btns{display:flex;flex-direction:column;gap:10px;width:100%;max-width:340px}
+  .res-btns .btn{width:100%}
+
+  /* ---------- 小窓 ---------- */
+  .modal{position:fixed;inset:0;background:rgba(2,5,18,.75);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .modal.on{display:flex}
+  .modal-box{width:100%;max-width:520px;max-height:92dvh;overflow:auto;background:linear-gradient(180deg,#16296b,#0d1a44);
+    border:2px solid var(--cyan);border-radius:18px;padding:20px;box-shadow:0 0 40px rgba(63,227,255,.35);display:flex;flex-direction:column;gap:14px}
+  .modal-box h2{font-size:24px;color:var(--cyan2);text-align:center}
+  .howto-list{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:16px;line-height:1.5}
+  .howto-list li{display:flex;gap:8px}
+  .howto-list .no{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--cyan);color:#04121f;font-weight:900;
+    display:flex;align-items:center;justify-content:center;font-size:15px;margin-top:1px}
+  .ex{background:rgba(7,13,36,.6);border:1px dashed var(--gold);border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .ex-label{color:var(--gold);font-weight:900;font-size:14px}
+  .ex-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+  .ex-row .frac{font-size:30px}
+  .ex-row .tarrow{display:flex;flex-direction:column;align-items:center;color:var(--gold);font-weight:900;font-size:14px}
+  .ex-row .tarrow span:last-child{font-size:24px;color:var(--cyan)}
+  .ex-note{font-size:14px;color:var(--sub);text-align:center;line-height:1.5}
+  .modal-btns{display:flex;gap:10px;justify-content:center}
+  .modal-btns .btn{flex:1;max-width:200px}
+
+  /* ---------- せまい画面（スマホ） ---------- */
+  @media (max-width:760px), (max-aspect-ratio:4/5){
+    #game{height:auto;min-height:100dvh;padding:8px;gap:8px}
+    .main,#game.kp-left .main{flex-direction:column}
+    .card{min-height:300px;padding:12px;gap:10px}
+    .keypad{width:100%;padding:10px}
+    .kp-head{display:none}
+    .keys{grid-auto-rows:58px}
+    .info{gap:10px}
+    .prog{font-size:16px}.prog b{font-size:24px}
+    .timer{font-size:16px}
+    .enter-hint{display:none}
+    .opt-label{width:100%}
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== スタート画面 ========== -->
+<section id="start" class="screen on">
+  <div class="start-box">
+    <div class="logo">約分チャレンジ</div>
+    <div class="logo-sub">REDUCE THE FRACTION</div>
+
+    <div class="opt-card">
+      <div class="opt-row">
+        <div class="opt-label">レベル</div>
+        <div class="seg" id="segLevel">
+          <button data-v="easy">やさしい</button>
+          <button data-v="normal">ふつう</button>
+          <button data-v="hard">むずかしい</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <div class="opt-label">問題数</div>
+        <div class="seg" id="segCount">
+          <button data-v="10">10問</button>
+          <button data-v="20">20問</button>
+          <button data-v="30">30問</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <div class="opt-label">問題番号</div>
+        <div class="seed-wrap">
+          <input id="seedInput" type="text" inputmode="numeric" maxlength="3" placeholder="なし" autocomplete="off">
+          <div class="seed-note">1〜999。同じ番号の人は<br>みんな同じ問題になるよ</div>
+          <div class="seed-err" id="seedErr">1〜999 の数字を入れてね</div>
+        </div>
+      </div>
+      <div class="opt-row">
+        <div class="opt-label">テンキー</div>
+        <div class="seg" id="segSide">
+          <button data-v="left">左</button>
+          <button data-v="right">右</button>
+        </div>
+      </div>
+      <div class="opt-row">
+        <div class="opt-label">効果音</div>
+        <div class="seg" id="segSound">
+          <button data-v="on">オン</button>
+          <button data-v="off">オフ</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="best-box">
+      <div class="best-label" id="bestLabel">自己ベスト</div>
+      <div class="best-val" id="bestVal">まだ記録なし</div>
+    </div>
+
+    <button class="btn gold start-btn" id="startBtn">スタート</button>
+    <div class="enter-hint">Enter キーでもスタート</div>
+
+    <div class="sub-btns">
+      <button class="btn" id="howtoBtn">遊び方</button>
+      <a class="btn home" href="/">← 数学倉庫</a>
+    </div>
+  </div>
+</section>
+
+<!-- ========== カウントダウン ========== -->
+<section id="countdown" class="screen">
+  <div id="cdNum">3</div>
+</section>
+
+<!-- ========== 問題画面 ========== -->
+<section id="game" class="screen">
+  <div class="topbar">
+    <button class="btn ghost quit-btn" id="quitBtn">やめる</button>
+    <div class="info">
+      <div class="prog"><b id="qNo">1</b>問目 ／ <span id="qTotal">10</span>問中</div>
+      <div class="timer" id="timer">0秒</div>
+      <div class="seed-tag" id="seedTag" hidden>問題番号 1</div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="card" id="card">
+      <div class="trail" id="trail"></div>
+      <div class="prompt" id="prompt">何で約分する？</div>
+      <div class="prompt-sub" id="promptSub"></div>
+      <div class="work">
+        <span class="frac big" id="curFrac"><span class="n">0</span><span class="bar"></span><span class="d">0</span></span>
+        <div class="step-arrow">
+          <div class="div-row">÷<span class="box" id="boxDiv"></span></div>
+          <div class="arrow">➜</div>
+        </div>
+        <span class="frac newfrac"><span class="n"><span class="box" id="boxNum"></span></span><span class="bar"></span><span class="d"><span class="box" id="boxDen"></span></span></span>
+      </div>
+      <div class="toast" id="toast"></div>
+      <div class="mark" id="mark"></div>
+    </div>
+    <div class="keypad">
+      <div class="kp-head">キーボードか下のボタンで<br>答えを入力してね</div>
+      <div class="keys" id="keys">
+        <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button>
+        <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button>
+        <button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button>
+        <button class="key del" data-k="del">けす</button><button class="key" data-k="0">0</button><button class="key ok" data-k="ok">決定</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 結果画面 ========== -->
+<section id="result" class="screen">
+  <div class="res-box">
+    <div class="res-title">CLEAR!</div>
+    <div class="res-cond" id="resCond">やさしい・10問</div>
+    <div>
+      <div class="res-time-label">タイム</div>
+      <div class="res-time" id="resTime">0秒</div>
+    </div>
+    <div class="newrec" id="resNew" hidden>新記録！</div>
+    <div class="best-box" id="resBestBox">
+      <div class="best-label">自己ベスト</div>
+      <div class="best-val" id="resBest">-</div>
+    </div>
+    <div class="res-btns">
+      <button class="btn gold" id="againBtn">もう一度</button>
+      <button class="btn" id="toStartBtn">スタートへ</button>
+      <a class="btn home" href="/">← 数学倉庫</a>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 遊び方の窓 ========== -->
+<div class="modal" id="howtoModal">
+  <div class="modal-box">
+    <h2>遊び方</h2>
+    <ol class="howto-list">
+      <li><span class="no">1</span><span>「何で約分する？」と聞かれたら、分母と分子を両方割れる数を入れて「決定」</span></li>
+      <li><span class="no">2</span><span>割ったあとの分母、分子の順に答える</span></li>
+      <li><span class="no">3</span><span>これ以上約分できなくなったらクリア！ まだ約分できるときは 1 にもどる</span></li>
+      <li><span class="no">4</span><span>6 や 12 など、大きな数で一気に割ってもOK</span></li>
+      <li><span class="no">5</span><span>キーボードの数字キーと Enter でも答えられる</span></li>
+    </ol>
+    <div class="ex">
+      <div class="ex-label">例</div>
+      <div class="ex-row">
+        <span class="frac"><span class="n">12</span><span class="bar"></span><span class="d">18</span></span>
+        <span class="tarrow"><span>÷6</span><span>➜</span></span>
+        <span class="frac"><span class="n">2</span><span class="bar"></span><span class="d">3</span></span>
+        <span style="font-size:24px;color:var(--red);font-weight:900">〇</span>
+      </div>
+      <div class="ex-note">6で割る → 分母 3、分子 2 → 2/3 でクリア！</div>
+    </div>
+    <div class="modal-btns"><button class="btn gold" id="howtoClose">とじる</button></div>
+  </div>
+</div>
+
+<!-- ========== やめる確認 ========== -->
+<div class="modal" id="quitModal">
+  <div class="modal-box">
+    <h2>本当にやめる？</h2>
+    <p style="text-align:center;color:var(--sub)">やめると、この回の記録は残りません</p>
+    <div class="modal-btns">
+      <button class="btn" id="quitNo">つづける</button>
+      <button class="btn gold" id="quitYes">やめる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==LOGIC START==
+// ---------- 問題づくり（ここはテストでも使う） ----------
+function gcd(a, b){ while(b){ const t = a % b; a = b; b = t; } return a; }
+
+// 番号から同じ乱数の並びを作る
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function rint(rng, lo, hi){ return lo + Math.floor(rng() * (hi - lo + 1)); }
+function pick(rng, arr){ return arr[Math.floor(rng() * arr.length)]; }
+
+const LEVELS = ['easy', 'normal', 'hard'];
+const LEVEL_NAME = { easy:'やさしい', normal:'ふつう', hard:'むずかしい' };
+
+// 約分に使う数 g を決める
+function pickG(level, rng){
+  if (level === 'easy') return pick(rng, [2, 3, 5, 7]);
+  if (level === 'normal'){
+    // 素数2つのかけ算（素数で割ると2回）
+    const ps = [2, 2, 2, 3, 3, 3, 5, 5, 7, 11, 13];
+    return pick(rng, ps) * pick(rng, ps);
+  }
+  // むずかしい
+  if (rng() < 0.6){
+    // 素数3〜4個のかけ算
+    const ps = [2, 2, 2, 3, 3, 3, 5, 5, 7, 7, 11, 13];
+    const k = rng() < 0.7 ? 3 : 4;
+    let g = 1;
+    for (let i = 0; i < k; i++) g *= pick(rng, ps);
+    return g;
+  }
+  // 20より大きい素数（× 1〜3）
+  const p = pick(rng, [23, 29, 31, 37, 41, 43, 47]);
+  return p * pick(rng, [1, 1, 2, 3]);
+}
+
+// 分母・分子の範囲
+const RANGE = {
+  easy:   { dMin:10,  dMax:99,  nMin:1,   nMax:99  },
+  normal: { dMin:12,  dMax:400, nMin:2,   nMax:600 },
+  hard:   { dMin:100, dMax:999, nMin:100, nMax:999 }
+};
+
+// 1問つくる（作れなかったら null）
+function makeOne(level, rng, improper){
+  const R = RANGE[level];
+  for (let tries = 0; tries < 300; tries++){
+    const g = pickG(level, rng);
+    const bMin = Math.max(2, Math.ceil(R.dMin / g));
+    const bMax = Math.floor(R.dMax / g);
+    if (bMin > bMax) continue;
+    const b = rint(rng, bMin, bMax);
+    let aMin, aMax;
+    if (improper){ aMin = b + 1; aMax = Math.floor(R.nMax / g); }
+    else { aMin = Math.max(1, Math.ceil(R.nMin / g)); aMax = b - 1; }
+    aMin = Math.max(aMin, Math.ceil(R.nMin / g));
+    if (aMin > aMax) continue;
+    const a = rint(rng, aMin, aMax);
+    if (gcd(a, b) !== 1) continue;
+    return { n: a * g, d: b * g };
+  }
+  return null;
+}
+
+// count 問つくる
+function genProblems(level, count, rng){
+  const list = [], seen = new Set();
+  let guard = 0;
+  while (list.length < count && guard < 5000){
+    guard++;
+    const improper = rng() < 0.2;
+    const p = makeOne(level, rng, improper);
+    if (!p) continue;
+    const key = p.n + '/' + p.d;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(p);
+  }
+  return list;
+}
+
+// 番号・レベル・問題数から乱数を作る
+function seededRng(num, level, count){
+  return mulberry32(num * 7919 + LEVELS.indexOf(level) * 104729 + count * 31337 + 12345);
+}
+
+// 全角数字 → 半角数字
+function toHalf(s){ return String(s).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); }
+
+// 問題番号の入力を読む（空欄→null、まちがい→NaN）
+function parseSeed(s){
+  const t = toHalf(s).trim();
+  if (t === '') return null;
+  if (!/^\d{1,3}$/.test(t)) return NaN;
+  const v = parseInt(t, 10);
+  if (v < 1 || v > 999) return NaN;
+  return v;
+}
+
+function fmtTime(ms){
+  const total = Math.floor(ms / 1000);
+  const m = Math.floor(total / 60), s = total % 60;
+  return m > 0 ? m + '分' + s + '秒' : s + '秒';
+}
+// ==LOGIC END==
+
+// ---------- 保存 ----------
+const KEY = 'yakubun_';
+function load(k, def){ try { const v = localStorage.getItem(KEY + k); return v === null ? def : JSON.parse(v); } catch(e){ return def; } }
+function save(k, v){ try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch(e){} }
+
+const st = {
+  level: load('level', 'easy'),
+  count: load('count', 10),
+  side:  load('side', 'right'),
+  sound: load('sound', true)
+};
+if (!LEVELS.includes(st.level)) st.level = 'easy';
+if (![10, 20, 30].includes(st.count)) st.count = 10;
+if (!['left', 'right'].includes(st.side)) st.side = 'right';
+
+const $ = id => document.getElementById(id);
+function bestKey(){ return 'best_' + st.level + '_' + st.count; }
+
+// ---------- 効果音 ----------
+let actx = null;
+function ensureAudio(){
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ actx = null; }
+}
+function tone(freq, dur, type, vol, delay){
+  if (!st.sound || !actx) return;
+  try {
+    const t0 = actx.currentTime + (delay || 0);
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch(e){}
+}
+const SE = {
+  tap(){ tone(900, 0.05, 'square', 0.04); },
+  ok(){ tone(1046, 0.09, 'triangle', 0.18); },
+  step(){ tone(784, 0.1, 'triangle', 0.2); tone(1175, 0.14, 'triangle', 0.2, 0.08); },
+  correct(){ tone(880, 0.12, 'triangle', 0.25); tone(1318, 0.25, 'triangle', 0.25, 0.1); },
+  wrong(){ tone(180, 0.28, 'sawtooth', 0.18); },
+  cd(){ tone(660, 0.15, 'square', 0.12); },
+  go(){ tone(1320, 0.35, 'square', 0.14); },
+  clear(){ [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, 'triangle', 0.22, i * 0.12)); }
+};
+document.addEventListener('pointerdown', ensureAudio, { passive:true });
+document.addEventListener('keydown', ensureAudio);
+
+// ---------- 画面切り替え ----------
+let screen = 'start';
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  screen = id;
+}
+function modalOpen(){ return document.querySelector('.modal.on') !== null; }
+
+// ---------- スタート画面 ----------
+function setSeg(segId, val){
+  $(segId).querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === String(val)));
+}
+function refreshStart(){
+  setSeg('segLevel', st.level);
+  setSeg('segCount', st.count);
+  setSeg('segSide', st.side);
+  setSeg('segSound', st.sound ? 'on' : 'off');
+  const best = load(bestKey(), null);
+  $('bestLabel').textContent = '自己ベスト（' + LEVEL_NAME[st.level] + '・' + st.count + '問）';
+  const bv = $('bestVal');
+  if (typeof best === 'number'){ bv.textContent = fmtTime(best); bv.classList.remove('none'); }
+  else { bv.textContent = 'まだ記録なし'; bv.classList.add('none'); }
+}
+function bindSeg(segId, fn){
+  $(segId).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    fn(b.dataset.v); SE.tap(); refreshStart();
+  });
+}
+bindSeg('segLevel', v => { st.level = v; save('level', v); });
+bindSeg('segCount', v => { st.count = parseInt(v, 10); save('count', st.count); });
+bindSeg('segSide',  v => { st.side = v; save('side', v); });
+bindSeg('segSound', v => { st.sound = (v === 'on'); save('sound', st.sound); });
+
+$('seedInput').addEventListener('input', () => { $('seedErr').style.display = 'none'; });
+$('startBtn').addEventListener('click', tryStart);
+$('howtoBtn').addEventListener('click', () => { $('howtoModal').classList.add('on'); });
+$('howtoClose').addEventListener('click', () => { $('howtoModal').classList.remove('on'); });
+
+function tryStart(){
+  if (screen !== 'start') return;
+  const seed = parseSeed($('seedInput').value);
+  if (Number.isNaN(seed)){ $('seedErr').style.display = 'block'; $('seedInput').focus(); SE.wrong(); return; }
+  $('seedInput').blur();
+  beginGame(seed);
+}
+
+function clearSeed(){ $('seedInput').value = ''; $('seedErr').style.display = 'none'; }
+
+// ---------- ゲーム ----------
+let G = null;
+let cdTimer = null, tickTimer = null, nextTimer = null, toastTimer = null, markTimer = null;
+
+function beginGame(seed){
+  const rng = seed === null ? mulberry32((Math.random() * 4294967296) >>> 0) : seededRng(seed, st.level, st.count);
+  G = {
+    seed, level: st.level, count: st.count,
+    problems: genProblems(st.level, st.count, rng),
+    idx: 0, t0: 0, elapsed: 0, running: false, busy: false
+  };
+  $('game').classList.toggle('kp-left', st.side === 'left');
+  $('qTotal').textContent = G.count;
+  $('seedTag').hidden = seed === null;
+  $('seedTag').textContent = '問題番号 ' + seed;
+  $('timer').textContent = '0秒';
+  runCountdown();
+}
+
+function runCountdown(){
+  show('countdown');
+  const seq = ['3', '2', '1', 'GO!'];
+  let i = 0;
+  const el = $('cdNum');
+  const step = () => {
+    el.textContent = seq[i];
+    el.classList.toggle('go', seq[i] === 'GO!');
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    if (seq[i] === 'GO!') SE.go(); else SE.cd();
+    i++;
+    if (i < seq.length) cdTimer = setTimeout(step, 800);
+    else cdTimer = setTimeout(startPlay, 550);
+  };
+  step();
+}
+
+function startPlay(){
+  show('game');
+  G.t0 = performance.now();
+  G.running = true;
+  clearInterval(tickTimer);
+  tickTimer = setInterval(updateTimer, 200);
+  loadProblem();
+}
+function updateTimer(){
+  if (!G || !G.running) return;
+  $('timer').textContent = fmtTime(performance.now() - G.t0);
+}
+
+function fracHTML(n, d){ return '<span class="frac"><span class="n">' + n + '</span><span class="bar"></span><span class="d">' + d + '</span></span>'; }
+
+function loadProblem(){
+  const p = G.problems[G.idx];
+  G.cn = p.n; G.cd = p.d;
+  G.trail = [];
+  $('qNo').textContent = G.idx + 1;
+  $('trail').innerHTML = '';
+  G.busy = false;
+  startStep();
+}
+
+function startStep(){
+  G.phase = 'div';
+  G.div = 0;
+  G.input = '';
+  setCur();
+  render();
+}
+
+function setCur(){
+  const el = $('curFrac');
+  el.querySelector('.n').textContent = G.cn;
+  el.querySelector('.d').textContent = G.cd;
+}
+
+function render(){
+  const bd = $('boxDiv'), bn = $('boxNum'), bden = $('boxDen');
+  [bd, bn, bden].forEach(b => b.classList.remove('active', 'done'));
+  if (G.phase === 'div'){
+    bd.textContent = G.input; bd.classList.add('active');
+    bn.textContent = ''; bden.textContent = '';
+    $('prompt').innerHTML = '何で約分する？';
+    $('promptSub').textContent = '分母と分子を両方割れる数を入れて「決定」';
+  } else if (G.phase === 'den'){
+    bd.textContent = G.div; bd.classList.add('done');
+    bden.textContent = G.input; bden.classList.add('active');
+    bn.textContent = '';
+    $('prompt').innerHTML = '<em>÷' + G.div + '</em> した<em>分母</em>は？';
+    $('promptSub').textContent = '';
+  } else if (G.phase === 'num'){
+    bd.textContent = G.div; bd.classList.add('done');
+    bden.textContent = G.newD; bden.classList.add('done');
+    bn.textContent = G.input; bn.classList.add('active');
+    $('prompt').innerHTML = '<em>÷' + G.div + '</em> した<em>分子</em>は？';
+    $('promptSub').textContent = '';
+  }
+}
+
+function activeBox(){ return G.phase === 'div' ? $('boxDiv') : G.phase === 'den' ? $('boxDen') : $('boxNum'); }
+
+function press(k){
+  if (screen !== 'game' || !G || G.busy || modalOpen()) return;
+  if (k === 'del'){ G.input = G.input.slice(0, -1); SE.tap(); render(); return; }
+  if (k === 'ok'){ submit(); return; }
+  if (/^\d$/.test(k)){
+    if (G.input.length >= 3) return;
+    if (G.input === '0') G.input = '';
+    G.input += k; SE.tap(); render();
+  }
+}
+
+function showToast(msg, bad){
+  const t = $('toast');
+  t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1300);
+}
+function showMark(type, ms){
+  const m = $('mark');
+  m.innerHTML = type === 'ok' ? '<div class="ring"></div>' : '<div class="cross">✕</div>';
+  clearTimeout(markTimer);
+  markTimer = setTimeout(() => { m.innerHTML = ''; }, ms);
+}
+function wrong(msg){
+  SE.wrong();
+  const b = activeBox();
+  b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+  showMark('ng', 550);
+  showToast(msg, true);
+  G.input = '';
+  render();
+}
+
+function submit(){
+  if (G.input === ''){ showToast('数字を入れてね', true); return; }
+  const v = parseInt(G.input, 10);
+  if (G.phase === 'div'){
+    if (v <= 1){ wrong(v === 1 ? '1で割っても変わらないよ' : '0では割れないよ'); return; }
+    if (G.cn % v !== 0 || G.cd % v !== 0){ wrong(v + ' では両方は割れないよ'); return; }
+    G.div = v; G.newD = G.cd / v; G.newN = G.cn / v;
+    G.phase = 'den'; G.input = ''; SE.ok(); render();
+  } else if (G.phase === 'den'){
+    if (v !== G.newD){ wrong('分母がちがうよ。もう一度'); return; }
+    G.phase = 'num'; G.input = ''; SE.ok(); render();
+  } else if (G.phase === 'num'){
+    if (v !== G.newN){ wrong('分子がちがうよ。もう一度'); return; }
+    finishStep();
+  }
+}
+
+function finishStep(){
+  // 途中式に追加
+  const trail = $('trail');
+  if (G.trail.length === 0) trail.innerHTML = fracHTML(G.cn, G.cd);
+  trail.insertAdjacentHTML('beforeend', '<span class="tarrow"><span>÷' + G.div + '</span><span>➜</span></span>' + fracHTML(G.newN, G.newD));
+  G.trail.push(G.div);
+  G.cn = G.newN; G.cd = G.newD;
+  $('boxNum').textContent = G.newN;
+  $('boxNum').classList.remove('active'); $('boxNum').classList.add('done');
+
+  if (gcd(G.cn, G.cd) === 1){
+    // 既約分数 → 正解
+    G.busy = true;
+    const last = G.idx === G.count - 1;
+    if (last){ G.running = false; G.elapsed = performance.now() - G.t0; $('timer').textContent = fmtTime(G.elapsed); }
+    SE.correct();
+    showMark('ok', 950);
+    $('prompt').innerHTML = 'クリア！';
+    $('promptSub').textContent = '';
+    nextTimer = setTimeout(() => {
+      if (last) finishGame();
+      else { G.idx++; loadProblem(); }
+    }, 1000);
+  } else {
+    SE.step();
+    showToast('いいね！ まだ約分できるよ');
+    G.busy = true;
+    nextTimer = setTimeout(() => { G.busy = false; startStep(); }, 450);
+  }
+}
+
+function finishGame(){
+  clearInterval(tickTimer);
+  const ms = G.elapsed;
+  $('resCond').textContent = LEVEL_NAME[G.level] + '・' + G.count + '問' + (G.seed !== null ? '　問題番号 ' + G.seed : '');
+  $('resTime').textContent = fmtTime(ms);
+  let isNew = false;
+  if (G.seed === null){
+    const k = 'best_' + G.level + '_' + G.count;
+    const best = load(k, null);
+    if (typeof best !== 'number' || ms < best){ save(k, Math.round(ms)); isNew = true; }
+    $('resBestBox').hidden = false;
+    $('resBest').textContent = fmtTime(isNew ? ms : best);
+  } else {
+    $('resBestBox').hidden = true;
+  }
+  $('resNew').hidden = !isNew;
+  SE.clear();
+  show('result');
+}
+
+function stopGame(){
+  clearTimeout(cdTimer); clearTimeout(nextTimer); clearInterval(tickTimer);
+  clearTimeout(markTimer); $('mark').innerHTML = '';
+  if (G) G.running = false;
+  G = null;
+}
+function goStart(){
+  stopGame();
+  clearSeed();
+  refreshStart();
+  show('start');
+}
+
+// テンキー
+$('keys').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.key'); if (!b) return;
+  e.preventDefault();
+  press(b.dataset.k);
+});
+
+// やめる
+$('quitBtn').addEventListener('click', () => { $('quitModal').classList.add('on'); });
+$('quitNo').addEventListener('click', () => { $('quitModal').classList.remove('on'); });
+$('quitYes').addEventListener('click', () => { $('quitModal').classList.remove('on'); goStart(); });
+
+// 結果画面
+$('againBtn').addEventListener('click', () => { stopGame(); clearSeed(); show('start'); screen = 'start'; beginGame(null); });
+$('toStartBtn').addEventListener('click', goStart);
+
+// キーボード
+function flashKey(k){
+  const b = document.querySelector('.key[data-k="' + k + '"]');
+  if (!b) return;
+  b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 90);
+}
+document.addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  if (modalOpen()){
+    if (e.key === 'Escape' || e.key === 'Enter'){
+      e.preventDefault();
+      if ($('howtoModal').classList.contains('on')) $('howtoModal').classList.remove('on');
+      else if ($('quitModal').classList.contains('on') && e.key === 'Escape') $('quitModal').classList.remove('on');
+    }
+    return;
+  }
+  if (screen === 'start'){
+    if (e.key === 'Enter'){ e.preventDefault(); tryStart(); }
+    return;
+  }
+  if (screen !== 'game') return;
+  let k = null;
+  const key = toHalf(e.key);
+  if (/^\d$/.test(key)) k = key;
+  else if (/^(Digit|Numpad)\d$/.test(e.code)) k = e.code.slice(-1);
+  else if (e.key === 'Enter' || e.code === 'NumpadEnter') k = 'ok';
+  else if (e.key === 'Backspace' || e.key === 'Delete') k = 'del';
+  if (k === null) return;
+  e.preventDefault();
+  flashKey(k);
+  press(k);
+});
+
+refreshStart();
+</script>
+</body>
+</html>
