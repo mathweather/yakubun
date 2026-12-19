@@ -331,11 +331,11 @@
   <div class="modal-box">
     <h2>遊び方</h2>
     <ol class="howto-list">
-      <li><span class="no">1</span><span>「何で約分する？」と聞かれたら、分母と分子を両方割れる数を入れて「決定」</span></li>
-      <li><span class="no">2</span><span>割ったあとの分母、分子の順に答える</span></li>
+      <li><span class="no">1</span><span>「何で約分する？」と聞かれたら、分母と分子を両方割れる数を入れる（割れる数なら自動で次へ進む）</span></li>
+      <li><span class="no">2</span><span>割ったあとの分母、分子の順に答える（正しければ自動で次へ進む）</span></li>
       <li><span class="no">3</span><span>これ以上約分できなくなったらクリア！ まだ約分できるときは 1 にもどる</span></li>
       <li><span class="no">4</span><span>6 や 12 など、大きな数で一気に割ってもOK</span></li>
-      <li><span class="no">5</span><span>キーボードの数字キーと Enter でも答えられる</span></li>
+      <li><span class="no">5</span><span>キーボードの数字キーでも答えられる</span></li>
     </ol>
     <div class="ex">
       <div class="ex-label">例</div>
@@ -658,7 +658,7 @@ function render(){
     bd.textContent = G.input; bd.classList.add('active');
     bn.textContent = ''; bden.textContent = '';
     $('prompt').innerHTML = '何で約分する？';
-    $('promptSub').textContent = '分母と分子を両方割れる数を入れて「決定」';
+    $('promptSub').textContent = '分母と分子を両方割れる数を入れよう';
   } else if (G.phase === 'den'){
     bd.textContent = G.div; bd.classList.add('done');
     bden.textContent = G.input; bden.classList.add('active');
@@ -676,15 +676,49 @@ function render(){
 
 function activeBox(){ return G.phase === 'div' ? $('boxDiv') : G.phase === 'den' ? $('boxDen') : $('boxNum'); }
 
+let autoTimer = null;
 function press(k){
   if (screen !== 'game' || !G || G.busy || modalOpen()) return;
-  if (k === 'del'){ G.input = G.input.slice(0, -1); SE.tap(); render(); return; }
+  clearTimeout(autoTimer);
+  if (k === 'del'){
+    G.input = G.input.slice(0, -1); SE.tap(); render();
+    if (G.phase === 'div' && G.input !== '') afterDigit(true);
+    return;
+  }
   if (k === 'ok'){ submit(); return; }
   if (/^\d$/.test(k)){
     if (G.input.length >= 3) return;
     if (G.input === '0') G.input = '';
     G.input += k; SE.tap(); render();
+    afterDigit(false);
   }
+}
+
+// 分母と分子を両方割れる数（2以上）のうち、入力した数字で始まるもの
+function divCandidates(prefix){
+  const g = gcd(G.cn, G.cd), out = [];
+  for (let d = 2; d <= g; d++) if (g % d === 0 && String(d).startsWith(prefix)) out.push(d);
+  return out;
+}
+
+// 数字を入れたあと、自動で次へ進むか ✕ にするかを決める
+function afterDigit(afterDelete){
+  if (G.phase === 'div'){
+    const v = parseInt(G.input, 10);
+    const cands = divCandidates(G.input);
+    const valid = cands.includes(v);
+    if (valid && cands.length === 1 && !afterDelete){ submit(); return; }   // これ以上続く数がない → すぐ進む
+    if (valid){                                                             // 続けて押すかもしれない → 少し待つ
+      autoTimer = setTimeout(() => {
+        if (G && G.phase === 'div' && !G.busy && !modalOpen() && screen === 'game') submit();
+      }, 700);
+      return;
+    }
+    if (cands.length === 0 && !afterDelete) submit();                       // 割れないと分かった → すぐ ✕
+    return;
+  }
+  const exp = String(G.phase === 'den' ? G.newD : G.newN);
+  if (G.input === exp || G.input.length >= exp.length) submit();            // 正解ならすぐ進む／同じけた数でちがえば ✕
 }
 
 function showToast(msg, bad){
@@ -778,7 +812,7 @@ function finishGame(){
 }
 
 function stopGame(){
-  clearTimeout(cdTimer); clearTimeout(nextTimer); clearInterval(tickTimer);
+  clearTimeout(autoTimer); clearTimeout(cdTimer); clearTimeout(nextTimer); clearInterval(tickTimer);
   clearTimeout(markTimer); $('mark').innerHTML = '';
   if (G) G.running = false;
   G = null;
